@@ -51,6 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // Demo Mode fallback credentials
         if (
+          process.env.DEMO_MODE === 'true' &&
           parsed.data.email === 'admin@somhealth.com' &&
           parsed.data.password === 'Admin@1234'
         ) {

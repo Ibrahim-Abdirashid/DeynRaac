@@ -26,7 +26,10 @@ async function main() {
   });
   console.log('Company:', company.name);
 
-  const passwordHash = await bcrypt.hash('Admin@1234', 12);
+  const passwordHash = await bcrypt.hash(
+    process.env.SEED_ADMIN_PASSWORD ?? 'Admin@1234',
+    12,
+  );
   const user = await prisma.user.upsert({
     where: { email: 'admin@somhealth.com' },
     update: {},
