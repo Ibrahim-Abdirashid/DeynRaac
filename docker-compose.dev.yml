@@ -1,0 +1,103 @@
+services:
+  app:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    init: true
+    ports:
+      - "3000:3000"
+      - "5555:5555"
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://deynraac:deynraac123@postgres:5432/deynraac?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET:-deynraac-dev-secret-change-me-32chars}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-ZGV5bnJhYWMtZGV2LWtleS0zMi1ieXRlcy0xMjM0NTY=}
+      CRON_SECRET: ${CRON_SECRET:-deynraac-dev-cron-secret-change-me}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      DEMO_MODE: "false"
+      WHATSAPP_PROVIDER: "baileys"
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v23.0}
+      BAILEYS_SERVICE_URL: "http://whatsapp:3101"
+      BAILEYS_API_TOKEN: "deynraac-baileys-secret-token-2026"
+      PDF_STORAGE_PATH: /app/storage/pdfs
+      UPLOAD_PATH: /app/storage/uploads
+      # Docker Desktop bind mounts do not always emit native filesystem events.
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    command:
+      - sh
+      - -c
+      - >-
+        if [ ! -d node_modules/next ]; then npm ci; fi &&
+        npx prisma generate &&
+        npx prisma db push &&
+        node prisma/seed.js &&
+        npm run dev -- --hostname 0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - dev_node_modules:/app/node_modules
+      - dev_next_cache:/app/.next
+      - dev_pdf_storage:/app/storage/pdfs
+      - dev_upload_storage:/app/storage/uploads
+
+  whatsapp:
+    build:
+      context: ./services/whatsapp
+      dockerfile: Dockerfile
+    ports:
+      - "3101:3101"
+    environment:
+      PORT: 3101
+      BAILEYS_AUTH_DIR: /service/sessions
+      BAILEYS_API_TOKEN: ${BAILEYS_API_TOKEN:-}
+      PDF_ALLOWED_ORIGINS: ${PDF_ALLOWED_ORIGINS:-}
+      SEND_DELAY_MS: ${SEND_DELAY_MS:-750}
+    volumes:
+      - ./services/whatsapp/src:/service/src
+      - dev_baileys_auth:/service/sessions
+    command: npm run dev
+
+  postgres:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: deynraac
+      POSTGRES_PASSWORD: deynraac123
+      POSTGRES_DB: deynraac
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deynraac -d deynraac"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - dev_redis_data:/data
+
+volumes:
+  dev_node_modules:
+  dev_next_cache:
+  dev_postgres_data:
+  dev_redis_data:
+  dev_pdf_storage:
+  dev_upload_storage:
+  dev_baileys_auth:

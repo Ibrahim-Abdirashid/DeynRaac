@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://deynraac:deynraac123@postgres:5432/deynraac?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTH_SECRET: ${AUTH_SECRET:?Set a strong AUTH_SECRET}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:?Set INTEGRATION_ENCRYPTION_KEY to a base64-encoded 32-byte key}
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET for scheduled integration sync}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-demo}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v23.0}
+      BAILEYS_SERVICE_URL: ${BAILEYS_SERVICE_URL:-http://whatsapp:3101}
+      BAILEYS_API_TOKEN: ${BAILEYS_API_TOKEN:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?Set a strong initial admin password}
+      PDF_STORAGE_PATH: /app/storage/pdfs
+      UPLOAD_PATH: /app/storage/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - pdf_storage:/app/storage/pdfs
+      - upload_storage:/app/storage/uploads
+
+  whatsapp:
+    build:
+      context: ./services/whatsapp
+      dockerfile: Dockerfile
+    environment:
+      PORT: 3101
+      BAILEYS_AUTH_DIR: /service/sessions
+      BAILEYS_API_TOKEN: ${BAILEYS_API_TOKEN:-}
+      PDF_ALLOWED_ORIGINS: ${PDF_ALLOWED_ORIGINS:-}
+      SEND_DELAY_MS: ${SEND_DELAY_MS:-750}
+    restart: unless-stopped
+    volumes:
+      - baileys_auth:/service/sessions
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: deynraac
+      POSTGRES_PASSWORD: deynraac123
+      POSTGRES_DB: deynraac
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deynraac -d deynraac"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
+  pdf_storage:
+  upload_storage:
+  baileys_auth:

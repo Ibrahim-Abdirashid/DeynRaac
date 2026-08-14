@@ -1,0 +1,552 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String                   @id @default(cuid())
+  name            String?
+  email           String                   @unique
+  password        String
+  role            String                   @default("staff") // admin | staff
+  companyId       String?
+  company         Company?                 @relation(fields: [companyId], references: [id])
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  auditLogs       AuditLog[]
+  messageBatches  MessageBatch[]
+  importBatches   ImportBatch[]
+  memberships     OrganizationMembership[]
+  branchAccess    BranchAccess[]
+  createdSyncRuns SyncRun[]
+}
+
+model Company {
+  id                  String   @id @default(cuid())
+  name                String
+  logo                String?
+  phone               String?
+  email               String?
+  address             String?
+  currency            String   @default("USD")
+  paymentInstructions String?
+  defaultTemplateId   String?
+  odooUrl             String?
+  odooDb              String?
+  odooApiKey          String?
+  whatsappProvider    String   @default("demo") // demo | cloud
+  whatsappToken       String?
+  whatsappPhoneId     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  users                     User[]
+  customers                 Customer[]
+  statementCustomerMappings StatementCustomerMapping[]
+  importBatches             ImportBatch[]
+  messageBatches            MessageBatch[]
+  templates                 MessageTemplate[]
+  auditLogs                 AuditLog[]
+  payments                  Payment[]
+  invoices                  Invoice[]
+  branches                  Branch[]
+  memberships               OrganizationMembership[]
+  integrations              IntegrationConnection[]
+  syncRuns                  SyncRun[]
+  externalRecords           ExternalRecord[]
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Branch?  @relation("BranchHierarchy", fields: [parentId], references: [id])
+  children  Branch[] @relation("BranchHierarchy")
+  code      String
+  name      String
+  type      String   @default("branch") // headquarters | branch
+  phone     String?
+  email     String?
+  address   String?
+  timezone  String   @default("Africa/Mogadishu")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customers           Customer[]
+  invoices            Invoice[]
+  payments            Payment[]
+  branchAccess        BranchAccess[]
+  integrationMappings IntegrationBranchMapping[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+  @@index([parentId])
+}
+
+model OrganizationMembership {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("staff") // owner | hq_admin | branch_manager | collector | accountant | viewer
+  status    String   @default("active") // invited | active | suspended
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branchAccess BranchAccess[]
+
+  @@unique([companyId, userId])
+  @@index([userId, status])
+}
+
+model BranchAccess {
+  id           String                 @id @default(cuid())
+  membershipId String
+  membership   OrganizationMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  branchId     String
+  branch       Branch                 @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canManage    Boolean                @default(false)
+  createdAt    DateTime               @default(now())
+
+  @@unique([membershipId, branchId])
+  @@index([userId, branchId])
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id])
+  branchId      String?
+  branch        Branch?  @relation(fields: [branchId], references: [id])
+  externalId    String // Odoo / Sequential customer ID (e.g. CUST-001)
+  name          String
+  contactPerson String?
+  phone         String
+  originalPhone String?
+  email         String?
+  address       String?
+  city          String?
+  paymentTerms  String?
+  creditLimit   Decimal? @db.Decimal(15, 2)
+  notes         String?  @db.Text
+  status        String   @default("active") // active | inactive
+  currency      String   @default("USD")
+  totalBalance  Decimal  @default(0) @db.Decimal(15, 2)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  invoices          Invoice[]
+  payments          Payment[]
+  statements        Statement[]
+  messageJobs       MessageJob[]
+  statementMappings StatementCustomerMapping[]
+  externalRecords   ExternalRecord[]
+
+  @@unique([companyId, externalId])
+  @@index([companyId])
+  @@index([companyId, branchId])
+  @@index([phone])
+}
+
+model StatementCustomerMapping {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customerId        String
+  customer          Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sourceCustomerId  String?
+  sourceName        String
+  sourceFingerprint String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([companyId, sourceCustomerId])
+  @@unique([companyId, sourceName])
+  @@unique([companyId, sourceFingerprint])
+  @@index([companyId, customerId])
+}
+
+model Invoice {
+  id              String       @id @default(cuid())
+  companyId       String?
+  company         Company?     @relation(fields: [companyId], references: [id])
+  branchId        String?
+  branch          Branch?      @relation(fields: [branchId], references: [id])
+  customerId      String
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  importBatchId   String?
+  importBatch     ImportBatch? @relation(fields: [importBatchId], references: [id])
+  invoiceNumber   String
+  invoiceDate     DateTime
+  dueDate         DateTime?
+  invoiceAmount   Decimal      @db.Decimal(15, 2)
+  paidAmount      Decimal      @default(0) @db.Decimal(15, 2)
+  remainingAmount Decimal      @db.Decimal(15, 2)
+  currency        String       @default("USD")
+  status          String       @default("pending") // pending | partial | paid | overdue
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  statementItems  StatementItem[]
+  payments        Payment[]
+  externalRecords ExternalRecord[]
+
+  @@unique([customerId, invoiceNumber])
+  @@index([customerId])
+  @@index([companyId, branchId])
+  @@index([invoiceNumber])
+}
+
+model Payment {
+  id              String           @id @default(cuid())
+  companyId       String
+  company         Company          @relation(fields: [companyId], references: [id])
+  branchId        String?
+  branch          Branch?          @relation(fields: [branchId], references: [id])
+  customerId      String
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceId       String?
+  invoice         Invoice?         @relation(fields: [invoiceId], references: [id])
+  paymentDate     DateTime         @default(now())
+  amount          Decimal          @db.Decimal(15, 2)
+  reference       String?
+  paymentMethod   String? // cash | bank | evc_plus | zaad | edahab | check | other
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  externalRecords ExternalRecord[]
+
+  @@index([companyId])
+  @@index([companyId, branchId])
+  @@index([customerId])
+  @@index([invoiceId])
+}
+
+model IntegrationConnection {
+  id                   String    @id @default(cuid())
+  companyId            String
+  company              Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name                 String
+  provider             String // odoo | quickbooks | generic_rest | local_bridge
+  status               String    @default("pending") // pending | connected | degraded | disconnected
+  baseUrl              String?
+  databaseName         String?
+  providerVersion      String?
+  encryptedCredentials String    @db.Text
+  configuration        Json?
+  syncMode             String    @default("incremental") // webhook | incremental | hybrid
+  syncIntervalMinutes  Int       @default(15)
+  lastSyncedAt         DateTime?
+  lastSuccessfulAt     DateTime?
+  lastError            String?   @db.Text
+  isActive             Boolean   @default(true)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  branchMappings  IntegrationBranchMapping[]
+  syncRuns        SyncRun[]
+  externalRecords ExternalRecord[]
+  cursors         SyncCursor[]
+
+  @@unique([companyId, name])
+  @@index([companyId, provider, isActive])
+}
+
+model IntegrationBranchMapping {
+  id           String                @id @default(cuid())
+  connectionId String
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  branchId     String
+  branch       Branch                @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  externalId   String
+  externalName String?
+  metadata     Json?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@unique([connectionId, externalId])
+  @@unique([connectionId, branchId])
+  @@index([branchId])
+}
+
+model SyncCursor {
+  id           String                @id @default(cuid())
+  connectionId String
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  resource     String // customers | invoices | payments
+  cursor       String?
+  watermark    DateTime?
+  updatedAt    DateTime              @updatedAt
+
+  @@unique([connectionId, resource])
+}
+
+model SyncRun {
+  id               String                @id @default(cuid())
+  companyId        String
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  connectionId     String
+  connection       IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  triggeredById    String?
+  triggeredBy      User?                 @relation(fields: [triggeredById], references: [id])
+  trigger          String                @default("scheduled") // scheduled | webhook | manual | reconciliation
+  status           String                @default("running") // running | completed | partial | failed
+  cursorBefore     String?
+  cursorAfter      String?
+  customersRead    Int                   @default(0)
+  customersWritten Int                   @default(0)
+  invoicesRead     Int                   @default(0)
+  invoicesWritten  Int                   @default(0)
+  paymentsRead     Int                   @default(0)
+  paymentsWritten  Int                   @default(0)
+  errorCount       Int                   @default(0)
+  errorSummary     Json?
+  startedAt        DateTime              @default(now())
+  completedAt      DateTime?
+
+  @@index([companyId, startedAt])
+  @@index([connectionId, status])
+}
+
+model ExternalRecord {
+  id                String                @id @default(cuid())
+  companyId         String
+  company           Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  connectionId      String
+  connection        IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  entityType        String // customer | invoice | payment | credit_note
+  externalId        String
+  customerId        String?
+  customer          Customer?             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceId         String?
+  invoice           Invoice?              @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  paymentId         String?
+  payment           Payment?              @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  externalUpdatedAt DateTime?
+  lastSyncedAt      DateTime              @default(now())
+  checksum          String?
+  metadata          Json?
+
+  @@unique([connectionId, entityType, externalId])
+  @@index([companyId, entityType])
+  @@index([customerId])
+  @@index([invoiceId])
+  @@index([paymentId])
+}
+
+model ImportBatch {
+  id                String    @id @default(cuid())
+  companyId         String
+  company           Company   @relation(fields: [companyId], references: [id])
+  createdById       String?
+  createdBy         User?     @relation(fields: [createdById], references: [id])
+  fileName          String
+  fileType          String // csv | xlsx | multi
+  fileCount         Int       @default(1)
+  totalRows         Int       @default(0)
+  validRows         Int       @default(0)
+  invalidRows       Int       @default(0)
+  duplicateRows     Int       @default(0)
+  customersDetected Int       @default(0)
+  invoiceCount      Int       @default(0)
+  totalBalance      Decimal   @default(0) @db.Decimal(15, 2)
+  status            String    @default("pending") // pending | processing | completed | rejected
+  errorSummary      Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  completedAt       DateTime?
+
+  files    ImportFile[]
+  rows     ImportRow[]
+  invoices Invoice[]
+}
+
+model ImportFile {
+  id               String      @id @default(cuid())
+  importBatchId    String
+  importBatch      ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  originalFileName String
+  fileType         String // csv | xlsx
+  fileSize         Int         @default(0)
+  rowCount         Int         @default(0)
+  status           String      @default("parsed") // parsed | invalid | imported
+  createdAt        DateTime    @default(now())
+
+  @@index([importBatchId])
+}
+
+model ImportRow {
+  id            String      @id @default(cuid())
+  importBatchId String
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  rowNumber     Int
+  rawData       Json
+  isValid       Boolean     @default(true)
+  isDuplicate   Boolean     @default(false)
+  errors        Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([importBatchId])
+}
+
+model Statement {
+  id            String   @id @default(cuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id])
+  month         Int // 1-12
+  year          Int
+  statementDate DateTime @default(now())
+  totalBalance  Decimal  @db.Decimal(15, 2)
+  currency      String   @default("USD")
+  pdfPath       String?
+  pdfUrl        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items       StatementItem[]
+  messageJobs MessageJob[]
+
+  @@unique([customerId, month, year])
+  @@index([customerId])
+}
+
+model StatementItem {
+  id                String    @id @default(cuid())
+  statementId       String
+  statement         Statement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  invoiceId         String?
+  invoice           Invoice?  @relation(fields: [invoiceId], references: [id])
+  invoiceNumber     String
+  invoiceDate       DateTime
+  dueDate           DateTime?
+  invoiceAmount     Decimal   @db.Decimal(15, 2)
+  paidAmount        Decimal   @db.Decimal(15, 2)
+  remainingAmount   Decimal   @db.Decimal(15, 2)
+  status            String
+  sourceFileIndex   Int?
+  sourceRowNumber   Int?
+  sourceDate        String?
+  sourceAccount     String?
+  sourceDocument    String?
+  sourceDescription String?   @db.Text
+  sourceDebit       String?
+  sourceCredit      String?
+  sourceBalance     String?
+  sourceData        Json?
+
+  @@index([statementId])
+}
+
+model MessageTemplate {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  name      String
+  body      String   @db.Text
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messageBatches MessageBatch[]
+
+  @@index([companyId])
+}
+
+model MessageBatch {
+  id              String           @id @default(cuid())
+  companyId       String
+  company         Company          @relation(fields: [companyId], references: [id])
+  createdById     String
+  createdBy       User             @relation(fields: [createdById], references: [id])
+  templateId      String?
+  template        MessageTemplate? @relation(fields: [templateId], references: [id])
+  name            String
+  month           Int
+  year            Int
+  totalCustomers  Int              @default(0)
+  totalBalance    Decimal          @default(0) @db.Decimal(15, 2)
+  pendingCount    Int              @default(0)
+  processingCount Int              @default(0)
+  sentCount       Int              @default(0)
+  deliveredCount  Int              @default(0)
+  failedCount     Int              @default(0)
+  skippedCount    Int              @default(0)
+  status          String           @default("pending") // pending | processing | paused | completed | stopped
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  jobs MessageJob[]
+
+  @@index([companyId])
+}
+
+model MessageJob {
+  id                  String       @id @default(cuid())
+  batchId             String
+  batch               MessageBatch @relation(fields: [batchId], references: [id])
+  customerId          String
+  customer            Customer     @relation(fields: [customerId], references: [id])
+  statementId         String?
+  statement           Statement?   @relation(fields: [statementId], references: [id])
+  phone               String
+  personalizedMessage String       @db.Text
+  status              String       @default("pending") // pending | sending | sent | delivered | read | failed | skipped
+  externalMessageId   String?
+  attemptCount        Int          @default(0)
+  lastAttemptAt       DateTime?
+  sentAt              DateTime?
+  deliveredAt         DateTime?
+  failureReason       String?
+  bullJobId           String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  logs MessageLog[]
+
+  @@index([batchId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model MessageLog {
+  id        String     @id @default(cuid())
+  jobId     String
+  job       MessageJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  event     String // queued | processing | sent | delivered | failed | retried
+  detail    String?
+  createdAt DateTime   @default(now())
+
+  @@index([jobId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String // login | import | delete_import | generate_statements | start_batch | etc.
+  entityType String? // customer | batch | message | template | etc.
+  entityId   String?
+  detail     String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([action])
+}

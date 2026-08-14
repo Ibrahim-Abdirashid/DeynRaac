@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-900: #1e3a5f;
+  --color-sidebar: #0f172a;
+  --color-sidebar-hover: #1e293b;
+  --color-sidebar-active: #1e3a8a;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Sidebar nav item */
+.nav-item {
+  @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 
+         hover:bg-slate-800 hover:text-white transition-all duration-150 cursor-pointer;
+}
+.nav-item.active {
+  @apply bg-blue-700 text-white;
+}
+
+/* Status badges */
+.badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold;
+}
+.badge-pending   { @apply bg-amber-100 text-amber-800; }
+.badge-processing { @apply bg-blue-100 text-blue-800; }
+.badge-sent      { @apply bg-green-100 text-green-800; }
+.badge-delivered { @apply bg-emerald-100 text-emerald-800; }
+.badge-failed    { @apply bg-red-100 text-red-800; }
+.badge-skipped   { @apply bg-slate-100 text-slate-600; }
+.badge-overdue   { @apply bg-red-100 text-red-700; }
+.badge-paid      { @apply bg-green-100 text-green-700; }
+.badge-completed { @apply bg-green-100 text-green-800; }
+.badge-paused    { @apply bg-amber-100 text-amber-700; }
+
+/* Cards */
+.card {
+  @apply bg-white rounded-xl border border-slate-200 shadow-sm;
+}
+.card-header {
+  @apply px-6 py-4 border-b border-slate-100;
+}
+.card-body {
+  @apply px-6 py-4;
+}
+
+/* Stat card */
+.stat-card {
+  @apply bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col gap-2;
+}
+.stat-value {
+  @apply text-3xl font-bold text-slate-900;
+}
+.stat-label {
+  @apply text-xs font-semibold uppercase tracking-wide text-slate-500;
+}
+
+/* Table */
+.data-table {
+  @apply w-full text-sm;
+}
+.data-table thead tr {
+  @apply border-b border-slate-200;
+}
+.data-table thead th {
+  @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500;
+}
+.data-table tbody tr {
+  @apply border-b border-slate-50 hover:bg-slate-50 transition-colors;
+}
+.data-table tbody td {
+  @apply px-4 py-3.5 text-slate-700;
+}
+
+/* Buttons */
+.btn {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+.btn-primary {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+         bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800;
+}
+.btn-secondary {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+         bg-white text-slate-700 border border-slate-300 hover:bg-slate-50;
+}
+.btn-danger {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+         bg-red-600 text-white hover:bg-red-700;
+}
+.btn-success {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+         bg-emerald-600 text-white hover:bg-emerald-700;
+}
+.btn-ghost {
+  @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold 
+         transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
+         text-slate-600 hover:bg-slate-100;
+}
+
+/* Form inputs */
+.input {
+  @apply w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900
+         focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500
+         placeholder:text-slate-400 bg-white;
+}
+.label {
+  @apply block text-sm font-medium text-slate-700 mb-1;
+}
+
+/* Page title */
+.page-title {
+  @apply text-2xl font-bold text-slate-900;
+}
+.page-subtitle {
+  @apply text-sm text-slate-500 mt-0.5;
+}
+
+/* Demo banner */
+.demo-banner {
+  @apply flex items-center gap-3 px-4 py-3 bg-amber-50 border-b border-amber-200 text-amber-800 text-sm font-medium;
+}
+
+/* Progress bar */
+.progress-bar {
+  @apply h-2 rounded-full bg-slate-200 overflow-hidden;
+}
+.progress-fill {
+  @apply h-full rounded-full bg-blue-600 transition-all duration-500;
+}
+
+/* Empty state */
+.empty-state {
+  @apply flex flex-col items-center justify-center py-16 text-center;
+}
+.empty-state-icon {
+  @apply w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4;
+}
+
+/* Animate pulse for loading */
+@keyframes skeleton-shimmer {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+.skeleton {
+  @apply bg-slate-200 rounded animate-pulse;
+}
